@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Sistema de Declarações 3.0</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 40px;
+      background: #f4f6f9;
+    }
+    h1, h2 {
+      color: #2c3e50;
+    }
+    form, .relatorio {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+      width: 420px;
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+    }
+    input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      margin: 5px 2px;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 8px;
+      background: #2980b9;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #1f618d;
+    }
+    .danger {
+      background: #c0392b;
+    }
+    .danger:hover {
+      background: #922b21;
+    }
+    .edit {
+      background: #27ae60;
+    }
+    .edit:hover {
+      background: #1e8449;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 8px;
+      text-align: center;
+    }
+    th {
+      background: #2980b9;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <h1>Sistema de Declarações 3.0</h1>
+  
+  <!-- Formulário -->
+  <form id="formServidor">
+    <input type="hidden" id="editIndex">
+    <label>Nome:
+      <input type="text" id="nome" required>
+    </label>
+    <label>Cargo:
+      <input type="text" id="cargo" required>
+    </label>
+    <label>Data de Admissão:
+      <input type="date" id="data" required>
+    </label>
+    <button type="button" onclick="salvarServidor()">Salvar</button>
+    <button type="reset">Limpar</button>
+  </form>
+
+  <!-- Relatório -->
+  <div class="relatorio">
+    <h2>Relatório de Servidores</h2>
+    <table id="tabelaServidores">
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Cargo</th>
+          <th>Data de Admissão</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <button onclick="gerarRelatorioPDF()">Gerar Relatório Geral (PDF)</button>
+  </div>
+
+  <script>
+    let servidores = [];
+
+    // carregar dados salvos no navegador
+    window.onload = function() {
+      const dados = localStorage.getItem("servidores");
+      if (dados) {
+        servidores = JSON.parse(dados);
+        atualizarTabela();
+      }
+    };
+
+    function salvarServidor() {
+      const nome = document.getElementById("nome").value;
+      const cargo = document.getElementById("cargo").value;
+      const data = document.getElementById("data").value;
+      const editIndex = document.getElementById("editIndex").value;
+
+      if (!nome || !cargo || !data) {
+        alert("Preencha todos os campos!");
+        return;
+      }
+
+      if (editIndex) {
+        servidores[editIndex] = { nome, cargo, data };
+        document.getElementById("editIndex").value = "";
+      } else {
+        servidores.push({ nome, cargo, data });
+      }
+
+      localStorage.setItem("servidores", JSON.stringify(servidores));
+      atualizarTabela();
+      document.getElementById("formServidor").reset();
+    }
+
+    function atualizarTabela() {
+      const tbody = document.querySelector("#tabelaServidores tbody");
+      tbody.innerHTML = "";
+
+      servidores.forEach((servidor, index) => {
+        const row = document.createElement("tr");
+
+        row.innerHTML = `
+          <td>${servidor.nome}</td>
+          <td>${servidor.cargo}</td>
+          <td>${servidor.data}</td>
+          <td>
+            <button onclick="editarServidor(${index})" class="edit">Editar</button>
+            <button onclick="excluirServidor(${index})" class="danger">Excluir</button>
+            <button onclick="gerarDeclaracaoPDF(${index})">PDF</button>
+          </td>
+        `;
+
+        tbody.appendChild(row);
+      });
+    }
+
+    function editarServidor(index) {
+      const servidor = servidores[index];
+      document.getElementById("nome").value = servidor.nome;
+      document.getElementById("cargo").value = servidor.cargo;
+      document.getElementById("data").value = servidor.data;
+      document.getElementById("editIndex").value = index;
+    }
+
+    function excluirServidor(index) {
+      if (confirm("Tem certeza que deseja excluir este servidor?")) {
+        servidores.splice(index, 1);
+        localStorage.setItem("servidores", JSON.stringify(servidores));
+        atualizarTabela();
+      }
+    }
+
+    async function gerarDeclaracaoPDF(index) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      const servidor = servidores[index];
+
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(14);
+      doc.text("DECLARAÇÃO", 105, 20, { align: "center" });
+
+      doc.setFontSize(12);
+      doc.text(
+        Declaramos, para os devidos fins, que ${servidor.nome}, ocupa o cargo de ${servidor.cargo} nesta instituição, desde ${servidor.data}.,
+        20, 40, { maxWidth: 170, align: "justify" }
+      );
+
+      doc.text("Cidade, ____ de __________ de 2025.", 20, 100);
+      doc.text("", 20, 130);
+      doc.text("Assinatura/Carimbo", 20, 138);
+
+      doc.save(Declaracao_${servidor.nome}.pdf);
+    }
+
+    async function gerarRelatorioPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      doc.setFont("Helvetica", "bold");
+      doc.setFontSize(14);
+      doc.text("Relatório de Servidores", 105, 20, { align: "center" });
+
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(12);
+
+      let y = 40;
+      servidores.forEach((s, i) => {
+        doc.text(${i + 1}. ${s.nome} - ${s.cargo} - Admissão: ${s.data}, 20, y);
+        y += 10;
+        if (y > 270) {
+          doc.addPage();
+          y = 20;
+        }
+      });
+
+      doc.save("Relatorio_Servidores.pdf");
+    }
+  </script>
+</body>
+</html>
